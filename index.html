@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#000000">
+<title>סריקת לוחיות</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Heebo:wght@300;400;700;900&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<style>
+:root {
+  --bg:#000; --sur:#0c0c0c; --bdr:rgba(255,255,255,0.08);
+  --acc:#00e5ff; --grn:#00ff88; --red:#ff3040; --ylw:#ffcc00;
+  --txt:#dce8f0; --dim:#3a4f60;
+  --mono:'Share Tech Mono',monospace; --heb:'Heebo',sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;}
+html,body{width:100%;height:100%;background:#000;overflow:hidden;position:fixed;font-family:var(--heb);color:var(--txt);}
+
+/* ── SCREENS ── */
+.scr{position:fixed;inset:0;display:none;flex-direction:column;}
+.scr.on{display:flex;}
+
+/* ── פתיחה ── */
+#pg-intro{background:#000;align-items:center;justify-content:center;padding:32px 24px;gap:0;}
+.i-badge{font-family:var(–mono);font-size:10px;letter-spacing:.35em;color:var(–acc);margin-bottom:36px;animation:up .8s ease both;}
+.i-title{font-size:50px;font-weight:900;line-height:1;text-transform:uppercase;margin-bottom:6px;animation:up .8s .1s ease both;}
+.i-title em{color:var(–acc);font-style:normal;}
+.i-sub{font-size:14px;font-weight:300;color:var(–dim);margin-bottom:44px;animation:up .8s .2s ease both;}
+.i-card{width:100%;max-width:340px;background:var(–sur);border:1px solid var(–bdr);border-radius:14px;padding:18px 18px;margin-bottom:20px;animation:up .8s .3s ease both;}
+.i-row{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(–bdr);}
+.i-row:last-child{border-bottom:none;}
+.i-dot{width:6px;height:6px;border-radius:50%;background:var(–grn);flex-shrink:0;}
+.i-dot.y{background:var(–ylw);}
+.i-rowt{font-size:13px;color:var(–dim);}
+.i-rowt b{color:var(–txt);font-weight:700;}
+.btn-go{width:100%;max-width:340px;padding:18px;background:var(–acc);color:#000;border:none;border-radius:12px;font-family:var(–heb);font-size:16px;font-weight:700;cursor:pointer;animation:up .8s .4s ease both;transition:transform .15s,opacity .15s;}
+.btn-go:active{transform:scale(.97);opacity:.88;}
+@keyframes up{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+
+/* ── טעינה ── */
+#pg-load{background:#000;align-items:center;justify-content:center;gap:14px;}
+.ld-ttl{font-family:var(–mono);font-size:11px;letter-spacing:.3em;color:var(–acc);}
+.ld-bar{width:220px;height:2px;background:rgba(255,255,255,.08);border-radius:2px;overflow:hidden;}
+.ld-fill{height:100%;background:var(–acc);width:0%;transition:width .2s;box-shadow:0 0 8px var(–acc);}
+.ld-msg{font-family:var(–mono);font-size:10px;color:var(–dim);letter-spacing:.18em;height:18px;text-align:center;transition:color .2s;}
+.ld-msg.ok{color:var(–grn);}
+.ld-msg.er{color:var(–red);}
+
+/* ── סריקה ── */
+#pg-scan{background:#000;justify-content:flex-start;}
+#cam-wrap{position:relative;width:100%;flex:1;overflow:hidden;background:#000;min-height:0;}
+#video{width:100%;height:100%;object-fit:cover;display:block;}
+#canvas{display:none;}
+
+/* HUD */
+.hud{position:absolute;inset:0;pointer-events:none;}
+
+.hud-top{position:absolute;top:0;left:0;right:0;height:54px;background:linear-gradient(180deg,rgba(0,0,0,.9)0%,transparent 100%);display:flex;align-items:center;padding:0 14px;gap:10px;}
+.htag{font-family:var(–mono);font-size:9px;letter-spacing:.25em;color:var(–acc);opacity:.8;}
+.hsep{width:1px;height:14px;background:rgba(255,255,255,.15);}
+.hclk{font-family:var(–mono);font-size:9px;color:var(–dim);margin-right:auto;}
+.hrec{display:flex;align-items:center;gap:5px;}
+.rdot{width:6px;height:6px;border-radius:50%;background:var(–red);animation:rblink 1s ease-in-out infinite;}
+@keyframes rblink{0%,100%{opacity:1}50%{opacity:.15}}
+.rlbl{font-family:var(–mono);font-size:9px;color:var(–red);letter-spacing:.15em;}
+
+.fbox{position:absolute;left:50%;top:50%;transform:translate(-50%,-54%);width:86%;max-width:340px;aspect-ratio:2.8/1;}
+.fc{position:absolute;width:22px;height:22px;transition:border-color .25s,box-shadow .25s;}
+.fc.tl{top:0;left:0;border-top:2px solid var(–acc);border-left:2px solid var(–acc);}
+.fc.tr{top:0;right:0;border-top:2px solid var(–acc);border-right:2px solid var(–acc);}
+.fc.bl{bottom:0;left:0;border-bottom:2px solid var(–acc);border-left:2px solid var(–acc);}
+.fc.br{bottom:0;right:0;border-bottom:2px solid var(–acc);border-right:2px solid var(–acc);}
+.fbox.locked .fc{border-color:var(–grn)!important;box-shadow:0 0 12px var(–grn);}
+.fbox.locked{animation:lockpop .35s ease;}
+@keyframes lockpop{0%{transform:translate(-50%,-54%)scale(1)}45%{transform:translate(-50%,-54%)scale(1.07)}100%{transform:translate(-50%,-54%)scale(1)}}
+
+.sline{position:absolute;left:50%;width:86%;max-width:340px;height:1px;transform:translateX(-50%);background:linear-gradient(90deg,transparent,var(–acc),transparent);opacity:0;transition:opacity .3s;pointer-events:none;}
+.sline.on{opacity:.7;animation:slmv 2s ease-in-out infinite;}
+@keyframes slmv{0%{top:calc(50% - 28px)}50%{top:calc(50% + 6px)}100%{top:calc(50% - 28px)}}
+
+.ppop{position:absolute;left:50%;top:64%;transform:translateX(-50%);background:rgba(0,0,0,.92);border:2px solid var(–grn);border-radius:8px;padding:10px 28px;font-family:var(–mono);font-size:28px;color:var(–grn);letter-spacing:.12em;text-shadow:0 0 18px rgba(0,255,136,.5);direction:ltr;opacity:0;pointer-events:none;white-space:nowrap;transition:opacity .2s;}
+.ppop.on{opacity:1;animation:popin .3s ease;}
+@keyframes popin{0%{transform:translateX(-50%)scale(.88)}55%{transform:translateX(-50%)scale(1.05)}100%{transform:translateX(-50%)scale(1)}}
+
+.fovl{position:absolute;inset:0;background:rgba(0,255,136,.1);opacity:0;pointer-events:none;}
+.fovl.flash{animation:sfl .4s ease;}
+@keyframes sfl{0%{opacity:1}100%{opacity:0}}
+
+.spinner{position:absolute;top:16px;left:16px;width:30px;height:30px;opacity:0;transition:opacity .2s;pointer-events:none;}
+.spinner.on{opacity:1;}
+.spinner svg{animation:rot .9s linear infinite;}
+@keyframes rot{to{transform:rotate(360deg)}}
+
+.cnthud{position:absolute;top:16px;right:16px;background:rgba(0,0,0,.75);border:1px solid var(–bdr);border-radius:6px;padding:6px 12px;font-family:var(–mono);font-size:9px;color:var(–dim);letter-spacing:.1em;pointer-events:none;}
+.cnthud b{color:var(–acc);font-size:14px;font-weight:normal;}
+
+.hudbot{position:absolute;bottom:0;left:0;right:0;height:58px;background:linear-gradient(0deg,rgba(0,0,0,.92)0%,transparent 100%);display:flex;align-items:flex-end;justify-content:center;padding-bottom:12px;}
+.spill{font-family:var(–mono);font-size:10px;letter-spacing:.18em;padding:5px 16px;border-radius:100px;border:1px solid var(–dim);color:var(–dim);transition:all .3s;text-transform:uppercase;}
+.spill.sc{color:var(–acc);border-color:rgba(0,229,255,.4);}
+.spill.pr{color:var(–ylw);border-color:rgba(255,204,0,.4);}
+.spill.fd{color:var(–grn);border-color:rgba(0,255,136,.4);background:rgba(0,255,136,.07);}
+.spill.er{color:var(–red);border-color:rgba(255,48,64,.4);}
+
+/* פאנל תחתון */
+#ctrl{width:100%;background:#000;border-top:1px solid var(–bdr);padding:10px 16px 22px;flex-shrink:0;display:flex;flex-direction:column;gap:10px;}
+.zrow{display:flex;align-items:center;gap:10px;}
+.zlbl{font-family:var(–mono);font-size:9px;color:var(–dim);letter-spacing:.2em;flex-shrink:0;}
+#zsl{flex:1;-webkit-appearance:none;appearance:none;height:3px;background:rgba(255,255,255,.1);border-radius:2px;outline:none;direction:ltr;}
+#zsl::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:var(–acc);box-shadow:0 0 8px rgba(0,229,255,.4);cursor:pointer;}
+#zsl::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:var(–acc);border:none;}
+.zv{font-family:var(–mono);font-size:10px;color:var(–acc);width:34px;}
+.brow{display:flex;gap:8px;}
+.bghost{flex:1;background:var(–sur);border:1px solid var(–bdr);border-radius:10px;padding:13px 0;font-family:var(–heb);font-size:13px;font-weight:700;color:var(–dim);cursor:pointer;text-align:center;transition:all .15s;}
+.bghost:active{background:rgba(255,255,255,.05);color:var(–txt);}
+#btnscan{flex:2;background:var(–acc);border:none;border-radius:10px;padding:13px 0;font-family:var(–heb);font-size:15px;font-weight:700;color:#000;cursor:pointer;transition:all .15s;}
+#btnscan:active{opacity:.85;transform:scale(.98);}
+#btnscan.stop{background:var(–red);color:#fff;}
+
+/* ── היסטוריה ── */
+#pg-hist{background:var(–bg);justify-content:flex-start;}
+.hhead{width:100%;background:#000;border-bottom:1px solid var(–bdr);padding:14px 14px;display:flex;align-items:center;gap:10px;flex-shrink:0;}
+.hback{width:38px;height:38px;background:var(–sur);border:1px solid var(–bdr);border-radius:8px;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;}
+.hback:active{background:rgba(255,255,255,.06);}
+.hback svg{width:18px;height:18px;stroke:var(–dim);fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-width:2.5;}
+.httl{font-family:var(–mono);font-size:11px;letter-spacing:.25em;color:var(–acc);text-transform:uppercase;flex:1;}
+.hcnt{font-family:var(–mono);font-size:10px;color:var(–dim);white-space:nowrap;}
+.hclr{font-family:var(–heb);font-size:12px;font-weight:700;color:var(–red);padding:7px 10px;border:1px solid rgba(255,48,64,.25);border-radius:7px;cursor:pointer;flex-shrink:0;}
+.hclr:active{background:rgba(255,48,64,.1);}
+.hbody{width:100%;flex:1;overflow-y:auto;padding:10px 12px;-webkit-overflow-scrolling:touch;}
+.hbody::-webkit-scrollbar{display:none;}
+.hempty{display:flex;flex-direction:column;align-items:center;justify-content:center;height:220px;gap:12px;}
+.hempty-ic{font-family:var(–mono);font-size:20px;color:var(–dim);opacity:.3;letter-spacing:.2em;}
+.hempty-tx{font-family:var(–mono);font-size:11px;color:var(–dim);letter-spacing:.15em;}
+.hitem{background:var(–sur);border:1px solid var(–bdr);border-radius:10px;padding:14px 14px;margin-bottom:8px;display:flex;align-items:center;gap:12px;animation:itemin .22s ease;}
+@keyframes itemin{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+.hseq{font-family:var(–mono);font-size:10px;color:var(–dim);width:28px;text-align:center;flex-shrink:0;}
+.hplate{font-family:var(–mono);font-size:22px;color:var(–txt);letter-spacing:.1em;direction:ltr;flex:1;}
+.hmeta{text-align:left;flex-shrink:0;}
+.hdate{font-family:var(–mono);font-size:9px;color:var(–dim);display:block;}
+.htime{font-family:var(–mono);font-size:11px;color:var(–acc);display:block;}
+
+/* ── שגיאה ── */
+#pg-err{background:#000;align-items:center;justify-content:center;padding:32px;gap:14px;text-align:center;}
+.err-ic{font-family:var(–mono);font-size:30px;color:var(–red);}
+.err-ttl{font-size:20px;font-weight:700;color:var(–red);}
+.err-msg{font-size:13px;color:var(–dim);line-height:1.8;max-width:300px;white-space:pre-line;}
+.err-btn{margin-top:10px;padding:14px 32px;background:var(–sur);border:1px solid var(–bdr);border-radius:10px;font-family:var(–heb);font-size:14px;font-weight:700;color:var(–txt);cursor:pointer;}
+.err-btn:active{background:rgba(255,255,255,.06);}
+</style>
+
+</head>
+<body>
+
+<!-- פתיחה -->
+
+<div id="pg-intro" class="scr on">
+  <div class="i-badge">מערכת זיהוי לוחיות · ישראל</div>
+  <div class="i-title">סריקת<br><em>לוחיות</em></div>
+  <div class="i-sub">זיהוי אוטומטי בזמן אמת</div>
+  <div class="i-card">
+    <div class="i-row"><div class="i-dot"></div><div class="i-rowt">עובד <b>100% במכשיר</b> — אין צורך בשרת</div></div>
+    <div class="i-row"><div class="i-dot"></div><div class="i-rowt">סריקה <b>כל 2 שניות</b> אוטומטית</div></div>
+    <div class="i-row"><div class="i-dot"></div><div class="i-rowt">ההיסטוריה נשמרת <b>רק במכשיר</b></div></div>
+    <div class="i-row"><div class="i-dot y"></div><div class="i-rowt">נדרשת <b>הרשאת מצלמה</b> לאחר לחיצה</div></div>
+  </div>
+  <button class="btn-go" onclick="startApp()">הפעל מצלמה ומנוע זיהוי</button>
+</div>
+
+<!-- טעינה -->
+
+<div id="pg-load" class="scr">
+  <div class="ld-ttl">מאתחל מערכת</div>
+  <div class="ld-bar"><div class="ld-fill" id="lf"></div></div>
+  <div class="ld-msg" id="lm">מכין...</div>
+</div>
+
+<!-- סריקה -->
+
+<div id="pg-scan" class="scr">
+  <div id="cam-wrap">
+    <video id="video" autoplay playsinline muted webkit-playsinline></video>
+    <canvas id="canvas"></canvas>
+    <div class="hud">
+      <div class="hud-top">
+        <span class="htag">ANPR</span>
+        <div class="hsep"></div>
+        <span class="htag">IL</span>
+        <span class="hclk" id="hclk">00:00:00</span>
+        <div class="hrec"><div class="rdot"></div><span class="rlbl">חי</span></div>
+      </div>
+      <div class="fbox" id="fbox">
+        <div class="fc tl"></div><div class="fc tr"></div>
+        <div class="fc bl"></div><div class="fc br"></div>
+      </div>
+      <div class="sline" id="sline"></div>
+      <div class="ppop" id="ppop"></div>
+      <div class="fovl" id="fovl"></div>
+      <div class="spinner" id="spin">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#ffcc00" stroke-width="2">
+          <circle cx="12" cy="12" r="10" stroke-opacity="0.2"/>
+          <path d="M12 2a10 10 0 0 1 10 10" stroke="#ffcc00"/>
+        </svg>
+      </div>
+      <div class="cnthud">נסרקו <b id="cnum">0</b></div>
+      <div class="hudbot"><div class="spill" id="spill">ממתין</div></div>
+    </div>
+  </div>
+  <div id="ctrl">
+    <div class="zrow">
+      <span class="zlbl">זום</span>
+      <input type="range" id="zsl" min="1" max="4" step="0.1" value="1">
+      <span class="zv" id="zv">x1.0</span>
+    </div>
+    <div class="brow">
+      <button class="bghost" onclick="goHist()">היסטוריה</button>
+      <button id="btnscan" onclick="toggleScan()">התחל סריקה</button>
+    </div>
+  </div>
+</div>
+
+<!-- היסטוריה -->
+
+<div id="pg-hist" class="scr">
+  <div class="hhead">
+    <div class="hback" onclick="goScan()">
+      <svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+    </div>
+    <span class="httl">היסטוריה</span>
+    <span class="hcnt" id="htotal">0 רשומות</span>
+    <div class="hclr" onclick="clearHist()">נקה הכל</div>
+  </div>
+  <div class="hbody" id="hbody"></div>
+</div>
+
+<!-- שגיאה -->
+
+<div id="pg-err" class="scr">
+  <div class="err-ic">✕</div>
+  <div class="err-ttl">שגיאה</div>
+  <div class="err-msg" id="errmsg"></div>
+  <button class="err-btn" onclick="location.reload()">נסה שוב</button>
+</div>
+
+<script>
+const STORE = 'plates_v2';
+let ocr = null, ocrOk = false;
+let stream = null, zoomCap = null;
+let scanning = false, busy = false, scanTimer = null;
+
+// ── utils ──
+const $ = id => document.getElementById(id);
+const wait = ms => new Promise(r => setTimeout(r, ms));
+function showPage(id) {
+  document.querySelectorAll('.scr').forEach(s => s.classList.remove('on'));
+  $(id).classList.add('on');
+}
+
+// ── step loader ──
+async function step(pct, txt, ms, cls) {
+  $('lf').style.width = pct + '%';
+  $('lm').textContent = txt;
+  $('lm').className = 'ld-msg' + (cls ? ' ' + cls : '');
+  await wait(ms);
+}
+
+// ── start (טריגר ידני לiOS) ──
+async function startApp() {
+  showPage('pg-load');
+  await wait(80);
+
+  // שלב 1: מצלמה — חייב אחרי gesture של משתמש
+  await step(10, 'מבקש הרשאת מצלמה...', 100);
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+      audio: false
+    });
+    const v = $('video');
+    v.srcObject = stream;
+    await new Promise((res, rej) => {
+      v.onloadedmetadata = res;
+      setTimeout(() => rej(new Error('timeout')), 10000);
+    });
+    // iOS דורש play() מפורש
+    try { await v.play(); } catch(_) {}
+
+    // בדיקת תמיכה בזום נייטיב
+    const track = stream.getVideoTracks()[0];
+    if (track && track.getCapabilities) {
+      const caps = track.getCapabilities();
+      if (caps.zoom) zoomCap = caps.zoom;
+    }
+    await step(42, 'מצלמה פעילה ✓', 300, 'ok');
+  } catch(e) {
+    const msg = e.name === 'NotAllowedError'
+      ? 'הגישה למצלמה נדחתה.\n\nפתח: הגדרות ← ספארי ← מצלמה ← אפשר\nואז רענן את הדף.'
+      : 'שגיאת מצלמה:\n' + e.message;
+    showErr(msg);
+    return;
+  }
+
+  // שלב 2: OCR
+  await step(48, 'טוען מנוע זיהוי תווים...', 100);
+  try {
+    ocr = await Tesseract.createWorker('eng', 1, { logger: () => {} });
+    await ocr.setParameters({
+      tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-',
+      tessedit_pageseg_mode: '7',
+    });
+    ocrOk = true;
+    await step(95, 'מנוע זיהוי מוכן ✓', 400, 'ok');
+  } catch(e) {
+    showErr('שגיאה בטעינת מנוע הזיהוי:\n' + e.message + '\n\nנסה לרענן את הדף.');
+    return;
+  }
+
+  await step(100, 'מערכת מוכנה ✓', 500, 'ok');
+  goScan();
+  startClock();
+}
+
+// ── ניווט ──
+function goScan() { showPage('pg-scan'); refreshCount(); }
+function goHist()  { showPage('pg-hist'); renderHist(); }
+function showErr(msg) { $('errmsg').textContent = msg; showPage('pg-err'); }
+
+// ── שעון ──
+function startClock() {
+  const tick = () => {
+    const n = new Date();
+    $('hclk').textContent = [n.getHours(), n.getMinutes(), n.getSeconds()]
+      .map(x => String(x).padStart(2, '0')).join(':');
+  };
+  tick();
+  setInterval(tick, 1000);
+}
+
+// ── זום ──
+$('zsl').addEventListener('input', async function() {
+  const v = parseFloat(this.value);
+  $('zv').textContent = 'x' + v.toFixed(1);
+  if (stream && zoomCap) {
+    try {
+      const t = stream.getVideoTracks()[0];
+      const z = Math.min(zoomCap.max, Math.max(zoomCap.min, v));
+      await t.applyConstraints({ advanced: [{ zoom: z }] });
+    } catch(_) {}
+  }
+});
+
+// ── סריקה ──
+function toggleScan() {
+  scanning ? stopScan() : startScan();
+}
+
+function startScan() {
+  if (!stream) { setStatus('er', 'אין מצלמה'); return; }
+  scanning = true;
+  $('btnscan').textContent = 'עצור סריקה';
+  $('btnscan').classList.add('stop');
+  $('sline').classList.add('on');
+  setStatus('sc', 'סורק...');
+  doScan();
+  scanTimer = setInterval(doScan, 2000);
+}
+
+function stopScan() {
+  scanning = false;
+  clearInterval(scanTimer); scanTimer = null;
+  $('btnscan').textContent = 'התחל סריקה';
+  $('btnscan').classList.remove('stop');
+  $('sline').classList.remove('on');
+  $('fbox').classList.remove('locked');
+  hidePop();
+  setStatus('', 'ממתין');
+  $('spin').classList.remove('on');
+  busy = false;
+}
+
+async function doScan() {
+  if (!scanning || busy || !ocrOk) return;
+  busy = true;
+  setStatus('pr', 'מעבד...');
+  $('spin').classList.add('on');
+
+  try {
+    const cv = $('canvas'), vid = $('video');
+    const vw = vid.videoWidth  || 1280;
+    const vh = vid.videoHeight || 720;
+
+    // חיתוך אזור מרכזי (היכן שהמסגרת)
+    const cw = Math.floor(vw * 0.86);
+    const ch = Math.floor(cw / 2.8);
+    const cx = Math.floor((vw - cw) / 2);
+    const cy = Math.floor(vh * 0.46 - ch / 2);
+
+    cv.width = cw; cv.height = ch;
+    const ctx = cv.getContext('2d');
+    ctx.drawImage(vid, cx, cy, cw, ch, 0, 0, cw, ch);
+
+    // grayscale + contrast boost
+    const img = ctx.getImageData(0, 0, cw, ch);
+    const d = img.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const g = 0.299 * d[i] + 0.587 * d[i+1] + 0.114 * d[i+2];
+      const c = Math.min(255, Math.max(0, (g - 128) * 2.1 + 128));
+      d[i] = d[i+1] = d[i+2] = c;
+    }
+    ctx.putImageData(img, 0, 0);
+
+    const res   = await ocr.recognize(cv.toDataURL('image/png'));
+    const raw   = res.data.text.trim().toUpperCase().replace(/\s+/g, ' ');
+    const plate = extractPlate(raw);
+
+    if (plate) onFound(plate);
+    else if (scanning) setStatus('sc', 'סורק...');
+  } catch(_) {
+    if (scanning) setStatus('er', 'שגיאה');
+  }
+
+  $('spin').classList.remove('on');
+  busy = false;
+}
+
+// ── חילוץ לוחית ישראלית ──
+function extractPlate(txt) {
+  const s = txt.replace(/[^A-Z0-9\-]/g, '');
+
+  let m = s.match(/\b(\d{2}-\d{3}-\d{2})\b/);   if (m) return m[1];
+  m = s.match(/\b(\d{3}-\d{2}-\d{3})\b/);        if (m) return m[1];
+
+  m = s.match(/\b(\d{7})\b/);
+  if (m) { const n = m[1]; return `${n.slice(0,2)}-${n.slice(2,5)}-${n.slice(5,7)}`; }
+
+  m = s.match(/\b(\d{8})\b/);
+  if (m) { const n = m[1]; return `${n.slice(0,3)}-${n.slice(3,5)}-${n.slice(5,8)}`; }
+
+  m = s.match(/\b(\d{2}-[A-Z]{2,3}-\d{2,3})\b/); if (m) return m[1];
+  return null;
+}
+
+// ── נמצאה לוחית ──
+function onFound(plate) {
+  const hist = getHist();
+  const dup  = hist.some(h => h.plate === plate);
+
+  const fb = $('fbox');
+  fb.classList.remove('locked');
+  void fb.offsetWidth;
+  fb.classList.add('locked');
+
+  const f = $('fovl');
+  f.classList.remove('flash');
+  void f.offsetWidth;
+  f.classList.add('flash');
+
+  showPop(plate);
+  setStatus('fd', 'לוחית זוהתה');
+
+  if (!dup) { savePlate(plate); refreshCount(); }
+
+  setTimeout(() => {
+    if (scanning) {
+      fb.classList.remove('locked');
+      hidePop();
+      setStatus('sc', 'סורק...');
+    }
+  }, 2500);
+}
+
+// ── UI ──
+function setStatus(cls, txt) {
+  const el = $('spill');
+  el.className = 'spill' + (cls ? ' ' + cls : '');
+  el.textContent = txt;
+}
+function showPop(p) { const e = $('ppop'); e.textContent = p; e.classList.add('on'); }
+function hidePop()  { $('ppop').classList.remove('on'); }
+function refreshCount() { $('cnum').textContent = getHist().length; }
+
+// ── אחסון ──
+function getHist() { try { return JSON.parse(localStorage.getItem(STORE)) || []; } catch { return []; } }
+
+function savePlate(plate) {
+  const hist = getHist();
+  const now  = new Date();
+  hist.unshift({
+    plate,
+    seq:  hist.length + 1,
+    date: now.toLocaleDateString('he-IL'),
+    time: now.toLocaleTimeString('he-IL', { hour:'2-digit', minute:'2-digit', second:'2-digit' }),
+    ts:   now.getTime()
+  });
+  localStorage.setItem(STORE, JSON.stringify(hist));
+}
+
+function clearHist() {
+  if (confirm('למחוק את כל ההיסטוריה?')) {
+    localStorage.removeItem(STORE);
+    renderHist();
+    refreshCount();
+  }
+}
+
+// ── רינדור היסטוריה ──
+function renderHist() {
+  const hist = getHist();
+  $('htotal').textContent = hist.length + ' רשומות';
+  if (!hist.length) {
+    $('hbody').innerHTML = `
+      <div class="hempty">
+        <div class="hempty-ic">[ — ]</div>
+        <div class="hempty-tx">אין לוחיות שנסרקו</div>
+      </div>`;
+    return;
+  }
+  $('hbody').innerHTML = hist.map(item => `
+    <div class="hitem">
+      <div class="hseq">#${item.seq}</div>
+      <div class="hplate">${item.plate}</div>
+      <div class="hmeta">
+        <span class="hdate">${item.date}</span>
+        <span class="htime">${item.time}</span>
+      </div>
+    </div>`).join('');
+}
+</script>
+
+</body>
+</html>
